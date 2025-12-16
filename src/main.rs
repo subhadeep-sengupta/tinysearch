@@ -1,4 +1,5 @@
-use std::{env, fs, process};
+use std::{env, error::Error, fs, process};
+use tinysearch::search;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -6,14 +7,20 @@ fn main() {
         println!("Problems parsing arguments: {err}");
         process::exit(1);
     });
+    if let Err(e) = run(config) {
+        println!("Application error: {e}");
+        process::exit(1);
+    }
+}
 
-    println!("Searching for {}", config.query);
-    println!("in File {}", config.file_path);
+fn run(config: Config) -> Result<(), Box<dyn Error>> {
+    let contents = fs::read_to_string(config.file_path)?;
 
-    let contents =
-        fs::read_to_string(config.file_path).expect("Should have been able to read from the file");
+    for line in search(&config.query, &contents) {
+        println!("{line}");
+    }
 
-    println!("With text \n{contents}");
+    Ok(())
 }
 
 struct Config {
@@ -30,5 +37,21 @@ impl Config {
         let file_path = args[2].clone();
 
         Ok(Config { query, file_path })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_result() {
+        let query = "duct";
+        let contents = "\
+            Rust:
+            safe, fast, productive
+            Pick three.";
+
+        assert_eq!(vec!["safe, fast, productive."], search(query, contents));
     }
 }
